@@ -6,7 +6,8 @@ export default function StatsSection() {
   const stats = [
     { value: "97%", label: "Pass Percentage" },
     { value: "300+", label: "Students Enrolled" },
-    { value: "10+", label: "Modern Labs" }
+    { value: "10+", label: "Modern Labs" },
+    { value: "20+", label: "Highly Educated Staff" }
   ];
 
   return (

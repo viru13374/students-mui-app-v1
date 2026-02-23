@@ -8,7 +8,7 @@
   import aetImg from "../assets/aet.jpeg";
   import eeeImg from "../assets/eee.jpeg";
   import logoImg from "../assets/clglogo.jpeg";
-  import KEImg from "../assets/KE.png";
+  
    // your college logo
 
   const AboutCollege = () => {  
@@ -31,12 +31,7 @@
               alt="College Logo"
               sx={{ width: 300, height: "auto", objectFit: "contain" }}
             />
-              <Box
-              component="img"
-              src={KEImg}
-              alt="Education Logo"
-              sx={{ width: 300, height: "auto", objectFit: "contain" , alignItems: "center" }}
-            />
+             
           </Grid>
 
           {/* About Text */}
