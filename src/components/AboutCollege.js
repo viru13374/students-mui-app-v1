@@ -7,7 +7,7 @@
   import csImg from "../assets/cs.jpeg";
   import aetImg from "../assets/aet.jpeg";
   import eeeImg from "../assets/eee.jpeg";
-  import logoImg from "../assets/clglogo.jpeg";
+  import logoImg from "../assets/newclglogo.png";
   
    // your college logo
 

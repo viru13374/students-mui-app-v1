@@ -6,7 +6,7 @@ import {
   Paper,
   Typography
 } from "@mui/material";
-import logo from "./assets/clglogo.jpeg";
+import logo from "./assets/newclglogo.png"; // Ensure you have the logo image in the specified path
 
 export default function LoginPage({ onLogin }) {
   const [username, setUsername] = useState("");
