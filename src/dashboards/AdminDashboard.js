@@ -3,7 +3,10 @@ import React, { useState } from "react";
 import {
   Box, Typography, TextField, Button,
   Paper, Table, TableHead, TableRow,
-  TableCell, TableBody, TableContainer, Grid, MenuItem
+  TableCell, TableBody, TableContainer,
+  Grid, MenuItem,
+  Dialog, DialogTitle, DialogContent,
+  DialogContentText, DialogActions
 } from "@mui/material";
 import { Pie, Bar } from "react-chartjs-2";
 import {
@@ -21,11 +24,41 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
   const [newRole, setNewRole] = useState("student");
   const [newSemester, setNewSemester] = useState(1);
 
+  // ✅ Error states
+  const [usernameError, setUsernameError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  // ✅ Delete confirmation states
+  const [openDialog, setOpenDialog] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+
   const handleAddUser = () => {
-    if (!newUsername || !newPassword) return alert("Fill all fields");
+    let isValid = true;
+
+    if (!newUsername.trim()) {
+      setUsernameError("Username is required");
+      isValid = false;
+    } else {
+      setUsernameError("");
+    }
+
+    if (!newPassword.trim()) {
+      setPasswordError("Password is required");
+      isValid = false;
+    } else if (newPassword.length < 6) {
+      setPasswordError("Password must be at least 6 characters");
+      isValid = false;
+    } else {
+      setPasswordError("");
+    }
+
+    if (!isValid) return;
 
     const exists = safeUsers.find(u => u.username === newUsername);
-    if (exists) return alert("User already exists");
+    if (exists) {
+      setUsernameError("User already exists");
+      return;
+    }
 
     const newUser = {
       username: newUsername,
@@ -40,15 +73,29 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
 
     setNewUsername("");
     setNewPassword("");
+    setUsernameError("");
+    setPasswordError("");
   };
 
-  const handleDeleteUser = (username) => {
-    const updated = safeUsers.filter(u => u.username !== username);
+  // ✅ Delete with confirmation
+  const handleDeleteClick = (username) => {
+    setSelectedUser(username);
+    setOpenDialog(true);
+  };
+
+  const confirmDelete = () => {
+    const updated = safeUsers.filter(u => u.username !== selectedUser);
     setUsers(updated);
     localStorage.setItem("users", JSON.stringify(updated));
+    setOpenDialog(false);
+    setSelectedUser(null);
   };
 
-  // Chart Data
+  const cancelDelete = () => {
+    setOpenDialog(false);
+    setSelectedUser(null);
+  };
+
   const roleCounts = safeUsers.reduce(
     (acc, u) => {
       acc[u.role] = (acc[u.role] || 0) + 1;
@@ -74,32 +121,50 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
         <Typography variant="h5" mb={2}>Add User</Typography>
 
         <Box display="flex" gap={2} mb={3}>
-          <TextField label="Username" value={newUsername}
-            onChange={(e) => setNewUsername(e.target.value)} />
+          <TextField
+            label="Username"
+            value={newUsername}
+            onChange={(e) => setNewUsername(e.target.value)}
+            error={Boolean(usernameError)}
+            helperText={usernameError}
+          />
 
-          <TextField type="password" label="Password"
+          <TextField
+            type="password"
+            label="Password"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)} />
+            onChange={(e) => setNewPassword(e.target.value)}
+            error={Boolean(passwordError)}
+            helperText={passwordError}
+          />
 
-          <TextField select label="Role"
+          <TextField
+            select
+            label="Role"
             value={newRole}
-            onChange={(e) => setNewRole(e.target.value)}>
+            onChange={(e) => setNewRole(e.target.value)}
+          >
             <MenuItem value="admin">Admin</MenuItem>
             <MenuItem value="teacher">Teacher</MenuItem>
             <MenuItem value="student">Student</MenuItem>
           </TextField>
 
           {newRole === "student" && (
-            <TextField select label="Semester"
+            <TextField
+              select
+              label="Semester"
               value={newSemester}
-              onChange={(e) => setNewSemester(Number(e.target.value))}>
+              onChange={(e) => setNewSemester(Number(e.target.value))}
+            >
               {[1,2,3,4,5,6].map(s =>
                 <MenuItem key={s} value={s}>Sem {s}</MenuItem>
               )}
             </TextField>
           )}
 
-          <Button variant="contained" onClick={handleAddUser}>Add</Button>
+          <Button variant="contained" onClick={handleAddUser}>
+            Add
+          </Button>
         </Box>
 
         <TableContainer component={Paper}>
@@ -119,8 +184,11 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
                   <TableCell>{u.role}</TableCell>
                   <TableCell>{u.semester || "-"}</TableCell>
                   <TableCell>
-                    <Button color="error" variant="contained"
-                      onClick={() => handleDeleteUser(u.username)}>
+                    <Button
+                      color="error"
+                      variant="contained"
+                      onClick={() => handleDeleteClick(u.username)}
+                    >
                       Delete
                     </Button>
                   </TableCell>
@@ -129,32 +197,22 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
             </TableBody>
           </Table>
         </TableContainer>
-      </Box>
-    );
-  }
 
-  if (activeTab === "Manage Users") {
-    return (
-      <Box>
-        <Typography variant="h5" mb={2}>Manage Users</Typography>
-        <TableContainer component={Paper}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Username</TableCell>
-                <TableCell>Role</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {safeUsers.map(u => (
-                <TableRow key={u.username}>
-                  <TableCell>{u.username}</TableCell>
-                  <TableCell>{u.role}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        {/* ✅ Confirmation Dialog */}
+        <Dialog open={openDialog} onClose={cancelDelete}>
+          <DialogTitle>Confirm Delete</DialogTitle>
+          <DialogContent>
+            <DialogContentText>
+              Are you sure you want to delete this user?
+            </DialogContentText>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={cancelDelete}>Cancel</Button>
+            <Button onClick={confirmDelete} color="error" variant="contained">
+              Delete
+            </Button>
+          </DialogActions>
+        </Dialog>
       </Box>
     );
   }
@@ -180,19 +238,21 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
       </Box>
     );
   }
-if (activeTab === "Reports") {
-  return (
-    <Box>
-      <Typography variant="h5">Reports</Typography>
-      <Typography>Total Users: {safeUsers.length}</Typography>
-      <Typography>
-        Students: {safeUsers.filter(u => u.role === "student").length}
-      </Typography>
-      <Typography>
-        Teachers: {safeUsers.filter(u => u.role === "teacher").length}
-      </Typography>
-    </Box>
-  );
-} 
+
+  if (activeTab === "Reports") {
+    return (
+      <Box>
+        <Typography variant="h5">Reports</Typography>
+        <Typography>Total Users: {safeUsers.length}</Typography>
+        <Typography>
+          Students: {safeUsers.filter(u => u.role === "student").length}
+        </Typography>
+        <Typography>
+          Teachers: {safeUsers.filter(u => u.role === "teacher").length}
+        </Typography>
+      </Box>
+    );
+  }
+
   return <Typography>Welcome Admin</Typography>;
 }

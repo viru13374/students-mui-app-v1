@@ -6,16 +6,44 @@ import {
   Paper,
   Typography
 } from "@mui/material";
-import logo from "./assets/newclglogo.png"; // Ensure you have the logo image in the specified path
+import logo from "./assets/newclglogo.png";
 
 export default function LoginPage({ onLogin }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
+  const [usernameError, setUsernameError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  const handleLogin = () => {
+    let isValid = true;
+
+    // Username validation
+    if (!username.trim()) {
+      setUsernameError("Username is required");
+      isValid = false;
+    } else {
+      setUsernameError("");
+    }
+
+    // Password validation
+    if (!password.trim()) {
+      setPasswordError("Password is required");
+      isValid = false;
+    } else if (password.length < 6) {
+      setPasswordError("Password must be at least 6 characters");
+      isValid = false;
+    } else {
+      setPasswordError("");
+    }
+
+    if (isValid) {
+      onLogin(username, password);
+    }
+  };
+
   return (
-    <Box
-    
-    >
+    <Box>
       <Paper
         sx={{
           p: 4,
@@ -25,7 +53,6 @@ export default function LoginPage({ onLogin }) {
         }}
         elevation={8}
       >
-        {/* College Logo */}
         <Box
           component="img"
           src={logo}
@@ -33,22 +60,20 @@ export default function LoginPage({ onLogin }) {
           sx={{ width: 200, mb: 2 }}
         />
 
-        {/* College Name */}
         <Typography variant="h6" fontWeight="bold">
-      Well come to Login Portal
+          Welcome to Login Portal
         </Typography>
 
-
-        {/* Username */}
         <TextField
           fullWidth
           label="Username"
           margin="normal"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
+          error={Boolean(usernameError)}
+          helperText={usernameError}
         />
 
-        {/* Password */}
         <TextField
           fullWidth
           type="password"
@@ -56,14 +81,15 @@ export default function LoginPage({ onLogin }) {
           margin="normal"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          error={Boolean(passwordError)}
+          helperText={passwordError}
         />
 
-        {/* Login Button */}
         <Button
           fullWidth
           variant="contained"
           sx={{ mt: 2, borderRadius: 2 }}
-          onClick={() => onLogin(username, password)}
+          onClick={handleLogin}
         >
           Login
         </Button>

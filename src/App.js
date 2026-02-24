@@ -22,7 +22,7 @@ export default function App() {
     const saved = localStorage.getItem("users");
     return saved
       ? JSON.parse(saved)
-      : [{ username: "admin", password: "admin", role: "admin" }];
+      : [{ username: "admin", password: "v@admin", role: "admin" }];
   });
 
   const [attendanceRecords, setAttendanceRecords] = useState(() => {
