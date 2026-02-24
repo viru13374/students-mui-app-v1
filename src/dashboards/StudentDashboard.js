@@ -69,9 +69,11 @@ export default function StudentDashboard({ user, attendanceRecords = [], marksRe
 
   return (
     <Box>
-      <Typography variant="h5" mb={3}>
-        Welcome, {user.username}
-      </Typography>
+      
+  <Typography variant="h5" mb={3}>
+    Welcome, {user.username} {user.branch ? `(${user.branch})` : ""}  Student!
+  </Typography>
+
 
       {/* ===================== DASHBOARD TAB ===================== */}
       {activeTab === "Dashboard" && (

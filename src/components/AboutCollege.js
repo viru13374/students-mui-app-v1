@@ -56,7 +56,7 @@
             </Typography>
 
             <Button variant="contained" size="large">
-              Learn More
+              More
             </Button>
           </Grid>
         </Grid>
@@ -64,7 +64,7 @@
         {/* Programs Offered */}
         <Box mt={8}>
           <Typography variant="h5" fontWeight="bold" textAlign="center" mb={4}>
-            Programs Offered
+            Departments & Programs
           </Typography>
 
           <Grid container spacing={4} justifyContent="center">
