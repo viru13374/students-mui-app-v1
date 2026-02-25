@@ -1,5 +1,5 @@
 // src/dashboards/AdminDashboard.js
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Box, Typography, TextField, Button,
   Paper, Table, TableHead, TableRow,
@@ -8,16 +8,34 @@ import {
   Dialog, DialogTitle, DialogContent,
   DialogContentText, DialogActions, Select
 } from "@mui/material";
+
 import { Pie, Bar } from "react-chartjs-2";
 import { subjectData } from "../data/subjectData";
+
 import {
-  Chart as ChartJS, CategoryScale, LinearScale,
-  ArcElement, BarElement, Tooltip, Legend
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  ArcElement,
+  BarElement,
+  Tooltip,
+  Legend
 } from "chart.js";
 
-ChartJS.register(CategoryScale, LinearScale, ArcElement, BarElement, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  ArcElement,
+  BarElement,
+  Tooltip,
+  Legend
+);
+
+// 🔥 USERS API
+const USERS_API = "https://699d9dfd83e60a406a46ea85.mockapi.io/users";
 
 export default function AdminDashboard({ users = [], setUsers, activeTab }) {
+
   const safeUsers = Array.isArray(users) ? users : [];
 
   // ================= STATE =================
@@ -33,12 +51,26 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
 
   const [searchQuery, setSearchQuery] = useState("");
 
-  // ================= DASHBOARD FILTER =================
   const [selectedBranch, setSelectedBranch] = useState(subjectData[0]?.branch || "");
   const [selectedSemester, setSelectedSemester] = useState(1);
 
-  // --------------------- Add User ---------------------
-  const handleAddUser = () => {
+  // ================= FETCH USERS =================
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch(USERS_API);
+      const data = await res.json();
+      setUsers(data);
+    } catch (err) {
+      console.error("Error fetching users:", err);
+    }
+  };
+
+  // ================= ADD USER =================
+  const handleAddUser = async () => {
     let isValid = true;
 
     if (!newUsername.trim()) {
@@ -70,31 +102,49 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
       branch: newRole === "student" ? selectedBranch : null
     };
 
-    const updated = [...safeUsers, newUser];
-    setUsers(updated);
-    localStorage.setItem("users", JSON.stringify(updated));
+    try {
+      const res = await fetch(USERS_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newUser)
+      });
 
-    setNewUsername("");
-    setNewPassword("");
-    setUsernameError("");
-    setPasswordError("");
+      const savedUser = await res.json();
+      setUsers([...safeUsers, savedUser]);
 
-    window.alert(`User "${newUser.username}" added successfully!`);
+      setNewUsername("");
+      setNewPassword("");
+
+      window.alert(`User "${savedUser.username}" added successfully!`);
+    } catch (err) {
+      console.error("Error adding user:", err);
+    }
   };
 
-  // --------------------- Delete User ---------------------
+  // ================= DELETE USER =================
   const handleDeleteClick = (username) => {
     setSelectedUser(username);
     setOpenDialog(true);
   };
 
-  const confirmDelete = () => {
-    const updated = safeUsers.filter(u => u.username !== selectedUser);
-    setUsers(updated);
-    localStorage.setItem("users", JSON.stringify(updated));
+  const confirmDelete = async () => {
+    try {
+      const userToDelete = safeUsers.find(u => u.username === selectedUser);
+
+      await fetch(`${USERS_API}/${userToDelete.id}`, {
+        method: "DELETE"
+      });
+
+      const updated = safeUsers.filter(u => u.username !== selectedUser);
+      setUsers(updated);
+
+      window.alert(`User "${selectedUser}" deleted successfully!`);
+    } catch (err) {
+      console.error("Error deleting user:", err);
+    }
+
     setOpenDialog(false);
     setSelectedUser(null);
-    window.alert(`User "${selectedUser}" deleted successfully!`);
   };
 
   const cancelDelete = () => {
@@ -102,45 +152,43 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
     setSelectedUser(null);
   };
 
-  // ================= FILTERED USERS =================
-  const filteredUsers = useMemo(
-    () => safeUsers.filter(u =>
-      (u.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      u.role.toLowerCase().includes(searchQuery.toLowerCase())) &&
-      (u.role !== "student" || (u.semester === selectedSemester && u.branch === selectedBranch))
+  // ================= FILTER USERS =================
+  const filteredUsers = useMemo(() =>
+    safeUsers.filter(u =>
+      (u.username?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+       u.role?.toLowerCase().includes(searchQuery.toLowerCase())) &&
+      (u.role !== "student" ||
+        (u.semester === selectedSemester && u.branch === selectedBranch))
     ),
     [safeUsers, searchQuery, selectedBranch, selectedSemester]
   );
 
-  // ================= DASHBOARD CHART DATA =================
-  const roleCounts = safeUsers.reduce(
-    (acc, u) => {
-      if (u.role === "student") {
-        if (u.branch === selectedBranch && u.semester === selectedSemester) acc.student += 1;
-      } else acc[u.role] = (acc[u.role] || 0) + 1;
-      return acc;
-    },
-    { admin: 0, teacher: 0, student: 0 }
-  );
+  // ================= CHART DATA =================
+  const roleCounts = safeUsers.reduce((acc, u) => {
+    if (u.role === "student") {
+      if (u.branch === selectedBranch && u.semester === selectedSemester)
+        acc.student += 1;
+    } else {
+      acc[u.role] = (acc[u.role] || 0) + 1;
+    }
+    return acc;
+  }, { admin: 0, teacher: 0, student: 0 });
 
   const chartData = {
     labels: ["Admins", "Teachers", "Students"],
-    datasets: [
-      {
-        label: "Users",
-        data: [roleCounts.admin, roleCounts.teacher, roleCounts.student],
-        backgroundColor: ["#3f51b5", "#f50057", "#ff9800"]
-      }
-    ]
+    datasets: [{
+      label: "Users",
+      data: [roleCounts.admin, roleCounts.teacher, roleCounts.student],
+      backgroundColor: ["#3f51b5", "#f50057", "#ff9800"]
+    }]
   };
 
-  // ================= TABS =================
+  // ================= DASHBOARD TAB =================
   if (activeTab === "Dashboard") {
     return (
       <Box>
         <Typography variant="h5" mb={3}>Admin Dashboard</Typography>
 
-        {/* Branch & Semester Filters */}
         <Box display="flex" gap={2} mb={3}>
           <Select value={selectedBranch} onChange={e => setSelectedBranch(e.target.value)}>
             {subjectData.map(b => (
@@ -162,6 +210,7 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
               <Pie data={chartData} />
             </Paper>
           </Grid>
+
           <Grid item xs={12} md={6}>
             <Paper sx={{ p:2 }}>
               <Typography mb={1}>Users Count (Bar)</Typography>
@@ -173,38 +222,40 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
     );
   }
 
-  if (activeTab === "Add User") {
+  // ================= ADD + MANAGE USERS =================
+  if (activeTab === "Add User" || activeTab === "Manage Users") {
     return (
       <Box>
-        <Typography variant="h5" mb={2}>Add User</Typography>
+        <Typography variant="h5" mb={2}>{activeTab}</Typography>
 
-        <Box display="flex" gap={2} mb={3}>
-          <TextField
-            label="Username"
-            value={newUsername}
-            onChange={e => setNewUsername(e.target.value)}
-            error={Boolean(usernameError)}
-            helperText={usernameError}
-          />
+        {activeTab === "Add User" && (
+          <Box display="flex" gap={2} mb={3}>
+            <TextField
+              label="Username"
+              value={newUsername}
+              onChange={e => setNewUsername(e.target.value)}
+              error={Boolean(usernameError)}
+              helperText={usernameError}
+            />
 
-          <TextField
-            type="password"
-            label="Password"
-            value={newPassword}
-            onChange={e => setNewPassword(e.target.value)}
-            error={Boolean(passwordError)}
-            helperText={passwordError}
-          />
+            <TextField
+              type="password"
+              label="Password"
+              value={newPassword}
+              onChange={e => setNewPassword(e.target.value)}
+              error={Boolean(passwordError)}
+              helperText={passwordError}
+            />
 
-          <Select value={newRole} onChange={e => setNewRole(e.target.value)}>
-            <MenuItem value="admin">Admin</MenuItem>
-            <MenuItem value="teacher">Teacher</MenuItem>
-            <MenuItem value="student">Student</MenuItem>
-          </Select>
+            <Select value={newRole} onChange={e => setNewRole(e.target.value)}>
+              <MenuItem value="admin">Admin</MenuItem>
+              <MenuItem value="teacher">Teacher</MenuItem>
+              <MenuItem value="student">Student</MenuItem>
+            </Select>
 
-          {/* Branch and Semester removed from form, handled in dashboard filters */}
-          <Button variant="contained" onClick={handleAddUser}>Add</Button>
-        </Box>
+            <Button variant="contained" onClick={handleAddUser}>Add</Button>
+          </Box>
+        )}
 
         <TextField
           fullWidth
@@ -227,7 +278,7 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
             </TableHead>
             <TableBody>
               {filteredUsers.map(u => (
-                <TableRow key={u.username}>
+                <TableRow key={u.id}>
                   <TableCell>{u.username}</TableCell>
                   <TableCell>{u.role}</TableCell>
                   <TableCell>{u.semester || "-"}</TableCell>
@@ -237,7 +288,9 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
                       color="error"
                       variant="contained"
                       onClick={() => handleDeleteClick(u.username)}
-                    >Delete</Button>
+                    >
+                      Delete
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -245,7 +298,6 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
           </Table>
         </TableContainer>
 
-        {/* Delete Dialog */}
         <Dialog open={openDialog} onClose={cancelDelete}>
           <DialogTitle>Confirm Delete</DialogTitle>
           <DialogContent>
@@ -255,68 +307,9 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
           </DialogContent>
           <DialogActions>
             <Button onClick={cancelDelete}>Cancel</Button>
-            <Button onClick={confirmDelete} color="error" variant="contained">Delete</Button>
-          </DialogActions>
-        </Dialog>
-      </Box>
-    );
-  }
-
-  if (activeTab === "Manage Users") {
-    return (
-      <Box>
-        <Typography variant="h5" mb={2}>Manage Users</Typography>
-
-        <TextField
-          fullWidth
-          placeholder="Search by username or role"
-          value={searchQuery}
-          onChange={e => setSearchQuery(e.target.value)}
-          margin="normal"
-        />
-
-        <TableContainer component={Paper}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>Username</TableCell>
-                <TableCell>Role</TableCell>
-                <TableCell>Semester</TableCell>
-                <TableCell>Branch</TableCell>
-                <TableCell>Action</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredUsers.map(u => (
-                <TableRow key={u.username}>
-                  <TableCell>{u.username}</TableCell>
-                  <TableCell>{u.role}</TableCell>
-                  <TableCell>{u.semester || "-"}</TableCell>
-                  <TableCell>{u.branch || "-"}</TableCell>
-                  <TableCell>
-                    <Button
-                      color="error"
-                      variant="contained"
-                      onClick={() => handleDeleteClick(u.username)}
-                    >Delete</Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-
-        {/* Delete Dialog */}
-        <Dialog open={openDialog} onClose={cancelDelete}>
-          <DialogTitle>Confirm Delete</DialogTitle>
-          <DialogContent>
-            <DialogContentText>
-              Are you sure you want to delete this user?
-            </DialogContentText>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={cancelDelete}>Cancel</Button>
-            <Button onClick={confirmDelete} color="error" variant="contained">Delete</Button>
+            <Button onClick={confirmDelete} color="error" variant="contained">
+              Delete
+            </Button>
           </DialogActions>
         </Dialog>
       </Box>

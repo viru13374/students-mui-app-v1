@@ -6,7 +6,6 @@ import AdminDashboard from "./dashboards/AdminDashboard";
 import TeacherDashboard from "./dashboards/TeacherDashboard";
 import StudentDashboard from "./dashboards/StudentDashboard";
 import Sidebar from "./components/Sidebar";
-import StatsSection from "./components/StatsSection";
 import Footer from "./components/Footer";
 import {
   Box,
@@ -17,60 +16,101 @@ import {
   Dialog
 } from "@mui/material";
 
+// 🔥 YOUR API URLs
+const USERS_API = "https://699d9dfd83e60a406a46ea85.mockapi.io/users";
+const ATTENDANCE_API = "https://695201a33b3c518fca112cf3.mockapi.io/attendance";
+const MARKS_API = "https://695201a33b3c518fca112cf3.mockapi.io/marks";
+
 export default function App() {
-  const [users, setUsers] = useState(() => {
-    const saved = localStorage.getItem("users");
-    return saved
-      ? JSON.parse(saved)
-      : [{ username: "admin", password: "admin123", role: "admin" }];
-  });
 
-  const [attendanceRecords, setAttendanceRecords] = useState(() => {
-    const saved = localStorage.getItem("attendanceRecords");
-    return saved ? JSON.parse(saved) : [];
-  });
-
-  const [marksRecords, setMarksRecords] = useState(() => {
-    const saved = localStorage.getItem("marksRecords");
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [users, setUsers] = useState([]);
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const [marksRecords, setMarksRecords] = useState([]);
 
   const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState("Dashboard");
   const [selectedSemester, setSelectedSemester] = useState(1);
   const [openLogin, setOpenLogin] = useState(false);
 
+  // ==============================
+  // FETCH ALL DATA FROM API
+  // ==============================
   useEffect(() => {
-    localStorage.setItem("users", JSON.stringify(users));
-  }, [users]);
+    fetchUsers();
+    fetchAttendance();
+    fetchMarks();
+  }, []);
 
-  useEffect(() => {
-    localStorage.setItem("attendanceRecords", JSON.stringify(attendanceRecords));
-  }, [attendanceRecords]);
-
-  useEffect(() => {
-    localStorage.setItem("marksRecords", JSON.stringify(marksRecords));
-  }, [marksRecords]);
-
-  const handleLogin = (username, password) => {
-    const user = users.find(
-      (u) => u.username === username && u.password === password
-    );
-    if (user) {
-      setCurrentUser(user);
-      setActiveTab("Dashboard");
-      setOpenLogin(false); // close popup
-    } else {
-      alert("Invalid credentials");
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch(USERS_API);
+      const data = await res.json();
+      setUsers(data);
+    } catch (err) {
+      console.error("Users fetch error:", err);
     }
   };
 
-  const handleLogout = () => setCurrentUser(null);
+  const fetchAttendance = async () => {
+    try {
+      const res = await fetch(ATTENDANCE_API);
+      const data = await res.json();
+      setAttendanceRecords(data);
+    } catch (err) {
+      console.error("Attendance fetch error:", err);
+    }
+  };
+
+  const fetchMarks = async () => {
+    try {
+      const res = await fetch(MARKS_API);
+      const data = await res.json();
+      setMarksRecords(data);
+    } catch (err) {
+      console.error("Marks fetch error:", err);
+    }
+  };
 
   // ==============================
-  // IF USER LOGGED IN → SHOW DASHBOARD
+  // LOGIN SYSTEM (Admin fallback included)
+  // ==============================
+  const handleLogin = (username, password) => {
+
+    // 1️⃣ Check API users
+    const userFromApi = users.find(
+      (u) => u.username === username && u.password === password
+    );
+
+    if (userFromApi) {
+      setCurrentUser(userFromApi);
+      setActiveTab("Dashboard");
+      setOpenLogin(false);
+      return;
+    }
+
+    // 2️⃣ Fallback Admin (always works)
+    if (username === "admin" && password === "admin123") {
+      setCurrentUser({
+        username: "admin",
+        role: "admin"
+      });
+      setActiveTab("Dashboard");
+      setOpenLogin(false);
+      return;
+    }
+
+    alert("Invalid credentials");
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+  };
+
+  // ==============================
+  // DASHBOARD AREA
   // ==============================
   if (currentUser) {
+
     let dashboardContent = null;
 
     if (currentUser.role === "admin") {
@@ -83,11 +123,12 @@ export default function App() {
           setSelectedSemester={setSelectedSemester}
         />
       );
-    } else if (currentUser.role === "teacher") {
+    }
+
+    else if (currentUser.role === "teacher") {
       dashboardContent = (
         <TeacherDashboard
           users={users}
-          setUsers={setUsers}
           attendanceRecords={attendanceRecords}
           setAttendanceRecords={setAttendanceRecords}
           marksRecords={marksRecords}
@@ -95,9 +136,12 @@ export default function App() {
           activeTab={activeTab}
           selectedSemester={selectedSemester}
           setSelectedSemester={setSelectedSemester}
+          setUsers={setUsers}
         />
       );
-    } else if (currentUser.role === "student") {
+    }
+
+    else if (currentUser.role === "student") {
       dashboardContent = (
         <StudentDashboard
           user={currentUser}
@@ -124,16 +168,14 @@ export default function App() {
   }
 
   // ==============================
-  // IF NOT LOGGED IN → SHOW HOME PAGE
+  // HOME PAGE
   // ==============================
-
   return (
     <>
-      {/* Top Navbar */}
       <AppBar position="static">
         <Toolbar>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
-           GOVERNMENT POLYTECHNIC GUNNAL
+            GOVERNMENT POLYTECHNIC GUNNAL
           </Typography>
 
           <Button color="inherit" onClick={() => setOpenLogin(true)}>
@@ -142,16 +184,10 @@ export default function App() {
         </Toolbar>
       </AppBar>
 
-      {/* About College Section */}
       <AboutCollege />
 
-    <div>
-      {/* Other components like header, main content, etc. */}
-
-      {/* Footer at the bottom */}
       <Footer />
-    </div>
-      {/* Login Popup Dialog */}
+
       <Dialog open={openLogin} onClose={() => setOpenLogin(false)}>
         <LoginPage onLogin={handleLogin} />
       </Dialog>

@@ -28,6 +28,10 @@ import {
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
+const USERS_API = "https://699d9dfd83e60a406a46ea85.mockapi.io/users";
+const ATTENDANCE_API = "https://695201a33b3c518fca112cf3.mockapi.io/attendance";
+const MARKS_API = "https://695201a33b3c518fca112cf3.mockapi.io/marks";
+
 export default function TeacherDashboard({
   users = [],
   setUsers,
@@ -39,12 +43,11 @@ export default function TeacherDashboard({
   selectedSemester,
   setSelectedSemester
 }) {
-  // ================= SAFE DATA =================
+
   const safeUsers = Array.isArray(users) ? users : [];
   const safeAttendance = Array.isArray(attendanceRecords) ? attendanceRecords : [];
   const safeMarks = Array.isArray(marksRecords) ? marksRecords : [];
 
-  // ================= STATE =================
   const [newStudentName, setNewStudentName] = useState("");
   const [newStudentPassword, setNewStudentPassword] = useState("");
   const [newStudentBranch, setNewStudentBranch] = useState("");
@@ -58,18 +61,17 @@ export default function TeacherDashboard({
   const [marksData, setMarksData] = useState({});
 
   // ================= FILTER STUDENTS =================
-  const students = useMemo(
-    () =>
-      safeUsers.filter(
-        (u) =>
-          u.role === "student" &&
-          u.semester === selectedSemester &&
-          u.branch === selectedBranch
-      ),
+  const students = useMemo(() =>
+    safeUsers.filter(
+      (u) =>
+        u.role === "student" &&
+        Number(u.semester) === Number(selectedSemester) &&
+        u.branch === selectedBranch
+    ),
     [safeUsers, selectedSemester, selectedBranch]
   );
 
-  // ================= GET SUBJECTS =================
+  // ================= SUBJECTS =================
   const getSubjects = (branch, semester) => {
     const branchData = subjectData.find((b) => b.branch === branch);
     if (!branchData) return [];
@@ -80,7 +82,7 @@ export default function TeacherDashboard({
   };
 
   // ================= ADD STUDENT =================
-  const handleAddStudent = () => {
+  const handleAddStudent = async () => {
     if (!newStudentName || !newStudentPassword || !newStudentBranch)
       return alert("All fields required");
 
@@ -92,9 +94,14 @@ export default function TeacherDashboard({
       branch: newStudentBranch
     };
 
-    const updated = [...safeUsers, newUser];
-    setUsers(updated);
-    localStorage.setItem("users", JSON.stringify(updated));
+    const res = await fetch(USERS_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newUser)
+    });
+
+    const saved = await res.json();
+    setUsers([...safeUsers, saved]);
 
     setNewStudentName("");
     setNewStudentPassword("");
@@ -102,7 +109,7 @@ export default function TeacherDashboard({
   };
 
   // ================= ADD ATTENDANCE =================
-  const handleAddAttendance = () => {
+  const handleAddAttendance = async () => {
     if (!attendanceStudent) return alert("Select student");
 
     const newRecord = {
@@ -113,9 +120,14 @@ export default function TeacherDashboard({
       branch: selectedBranch
     };
 
-    const updated = [...safeAttendance, newRecord];
-    setAttendanceRecords(updated);
-    localStorage.setItem("attendanceRecords", JSON.stringify(updated));
+    const res = await fetch(ATTENDANCE_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newRecord)
+    });
+
+    const saved = await res.json();
+    setAttendanceRecords([...safeAttendance, saved]);
 
     setAttendanceStudent("");
     setAttendanceStatus("Present");
@@ -128,47 +140,49 @@ export default function TeacherDashboard({
 
     const subjects = getSubjects(studentObj.branch, selectedSemester);
 
-    const studentMarks = safeMarks.filter(
+    const existingMarks = safeMarks.filter(
       (m) =>
         m.student === studentName &&
-        m.semester === selectedSemester
+        Number(m.semester) === Number(selectedSemester)
     );
 
-    const newMarksData = {};
+    const newData = {};
     subjects.forEach((sub) => {
-      const existing = studentMarks.find((m) => m.subjectCode === sub.code);
-      newMarksData[sub.code] = existing ? existing.marks : "";
+      const found = existingMarks.find((m) => m.subjectCode === sub.code);
+      newData[sub.code] = found ? found.marks : "";
     });
 
     setSelectedStudent(studentName);
-    setMarksData(newMarksData);
+    setMarksData(newData);
     setOpenMarksDialog(true);
   };
 
   // ================= SAVE MARKS =================
-  const handleSaveMarks = () => {
+  const handleSaveMarks = async () => {
     const studentObj = students.find((s) => s.username === selectedStudent);
     if (!studentObj) return;
 
     const subjects = getSubjects(studentObj.branch, selectedSemester);
 
-    const filtered = safeMarks.filter(
-      (m) =>
-        !(m.student === selectedStudent && m.semester === selectedSemester)
-    );
+    for (let sub of subjects) {
+      const record = {
+        student: selectedStudent,
+        semester: selectedSemester,
+        branch: studentObj.branch,
+        subjectCode: sub.code,
+        subjectName: sub.name,
+        marks: Number(marksData[sub.code] || 0)
+      };
 
-    const newMarksArr = subjects.map((sub) => ({
-      student: selectedStudent,
-      semester: selectedSemester,
-      branch: studentObj.branch,
-      subjectCode: sub.code,
-      subjectName: sub.name,
-      marks: Number(marksData[sub.code] || 0)
-    }));
+      const res = await fetch(MARKS_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(record)
+      });
 
-    const updated = [...filtered, ...newMarksArr];
-    setMarksRecords(updated);
-    localStorage.setItem("marksRecords", JSON.stringify(updated));
+      const saved = await res.json();
+      setMarksRecords((prev) => [...prev, saved]);
+    }
 
     setOpenMarksDialog(false);
   };
@@ -176,16 +190,19 @@ export default function TeacherDashboard({
   // ================= FILTERED ATTENDANCE =================
   const semesterAttendance = safeAttendance.filter(
     (a) =>
-      a.semester === selectedSemester &&
+      Number(a.semester) === Number(selectedSemester) &&
       a.branch === selectedBranch &&
       students.some((s) => s.username === a.student)
   );
 
-  // ================= DASHBOARD CHARTS =================
+  // ================= FILTERED MARKS =================
   const semesterMarks = safeMarks.filter(
-    (m) => m.semester === selectedSemester && m.branch === selectedBranch
+    (m) =>
+      Number(m.semester) === Number(selectedSemester) &&
+      m.branch === selectedBranch
   );
 
+  // ================= CHARTS =================
   const attendanceChart = {
     labels: students.map((s) => s.username),
     datasets: [
@@ -234,40 +251,23 @@ export default function TeacherDashboard({
     ]
   };
 
-  // ================= RENDER TABS =================
+  // ================= RENDER =================
+
   if (activeTab === "Dashboard") {
     return (
       <Box>
-        <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
-          <Typography variant="h5">Teacher Dashboard</Typography>
-          <Box display="flex" gap={2}>
-            <Select value={selectedBranch} onChange={(e) => setSelectedBranch(e.target.value)}>
-              {subjectData.map((b) => (
-                <MenuItem key={b.branch} value={b.branch}>{b.branch}</MenuItem>
-              ))}
-            </Select>
-
-            <Select
-              value={selectedSemester}
-              onChange={(e) => setSelectedSemester(e.target.value)}
-              sx={{ minWidth: 120 }}
-            >
-              {[1,2,3,4,5,6].map((sem) => (
-                <MenuItem key={sem} value={sem}>Semester {sem}</MenuItem>
-              ))}
-            </Select>
-          </Box>
-        </Box>
+        <Typography variant="h5" mb={3}>Teacher Dashboard</Typography>
 
         <Grid container spacing={3}>
           <Grid item xs={12} md={6}>
-            <Paper sx={{ p:2, height:350 }}>
+            <Paper sx={{ p:2 }}>
               <Typography mb={2}>Attendance Overview</Typography>
               <Bar data={attendanceChart} />
             </Paper>
           </Grid>
+
           <Grid item xs={12} md={6}>
-            <Paper sx={{ p:2, height:350 }}>
+            <Paper sx={{ p:2 }}>
               <Typography mb={2}>Marks Overview</Typography>
               <Bar data={marksChart} />
             </Paper>
@@ -281,6 +281,7 @@ export default function TeacherDashboard({
     return (
       <Box>
         <Typography variant="h6" mb={2}>Attendance</Typography>
+
         <Box display="flex" gap={2} mb={3}>
           <Select
             value={attendanceStudent}
@@ -289,24 +290,29 @@ export default function TeacherDashboard({
           >
             <MenuItem value="">Select Student</MenuItem>
             {students.map((s) => (
-              <MenuItem key={s.username} value={s.username}>{s.username}</MenuItem>
+              <MenuItem key={s.id} value={s.username}>
+                {s.username}
+              </MenuItem>
             ))}
           </Select>
 
-          <Select value={attendanceStatus} onChange={(e) => setAttendanceStatus(e.target.value)}>
+          <Select
+            value={attendanceStatus}
+            onChange={(e) => setAttendanceStatus(e.target.value)}
+          >
             <MenuItem value="Present">Present</MenuItem>
             <MenuItem value="Absent">Absent</MenuItem>
           </Select>
 
-          <Button variant="contained" onClick={handleAddAttendance}>Add</Button>
+          <Button variant="contained" onClick={handleAddAttendance}>
+            Add
+          </Button>
         </Box>
 
-        <Paper sx={{ p:2 }}>
-          <DataTable
-            data={semesterAttendance}
-            columns={["student","date","status"]}
-          />
-        </Paper>
+        <DataTable
+          data={semesterAttendance}
+          columns={["student", "date", "status"]}
+        />
       </Box>
     );
   }
@@ -320,33 +326,38 @@ export default function TeacherDashboard({
           <TextField
             label="Username"
             value={newStudentName}
-            onChange={(e)=>setNewStudentName(e.target.value)}
+            onChange={(e) => setNewStudentName(e.target.value)}
           />
+
           <TextField
             label="Password"
             type="password"
             value={newStudentPassword}
-            onChange={(e)=>setNewStudentPassword(e.target.value)}
+            onChange={(e) => setNewStudentPassword(e.target.value)}
           />
-         <Select
-            value={newStudentBranch}                  // state storing selected branch
+
+          <Select
+            value={newStudentBranch}
             onChange={(e) => setNewStudentBranch(e.target.value)}
             displayEmpty
           >
-        <MenuItem value="">Select Branch</MenuItem>
-           {subjectData.map((b) => (
-            <MenuItem key={b.branch} value={b.branch}>
+            <MenuItem value="">Select Branch</MenuItem>
+            {subjectData.map((b) => (
+              <MenuItem key={b.branch} value={b.branch}>
                 {b.branch}
-            </MenuItem>
+              </MenuItem>
             ))}
-        </Select>
-          <Button variant="contained" onClick={handleAddStudent}>Add</Button>
+          </Select>
+
+          <Button variant="contained" onClick={handleAddStudent}>
+            Add
+          </Button>
         </Box>
 
         <DataTable
           data={students}
-          columns={["username","branch"]}
-          actionColumn={{label:"Add Marks", onClick:handleOpenMarks}}
+          columns={["username", "branch"]}
+          actionColumn={{ label: "Add Marks", onClick: handleOpenMarks }}
         />
       </Box>
     );
@@ -359,33 +370,50 @@ export default function TeacherDashboard({
 
         <DataTable
           data={students}
-          columns={["username","branch"]}
-          actionColumn={{label:"Add / Edit Marks", onClick:handleOpenMarks}}
+          columns={["username", "branch"]}
+          actionColumn={{ label: "Add / Edit Marks", onClick: handleOpenMarks }}
         />
 
-        <Dialog open={openMarksDialog} onClose={()=>setOpenMarksDialog(false)}>
+        <Dialog open={openMarksDialog} onClose={() => setOpenMarksDialog(false)}>
           <DialogTitle>Add / Update Marks</DialogTitle>
           <DialogContent>
             {(() => {
-              const studentObj = students.find(s=>s.username===selectedStudent);
-              if(!studentObj) return null;
-              const subjects = getSubjects(studentObj.branch, selectedSemester);
-              return subjects.map(sub=>(
+              const studentObj = students.find(
+                (s) => s.username === selectedStudent
+              );
+              if (!studentObj) return null;
+
+              const subjects = getSubjects(
+                studentObj.branch,
+                selectedSemester
+              );
+
+              return subjects.map((sub) => (
                 <TextField
                   key={sub.code}
                   label={`${sub.name} (${sub.code})`}
                   type="number"
                   fullWidth
-                  sx={{mb:1}}
-                  value={marksData[sub.code]||""}
-                  onChange={(e)=>setMarksData({...marksData,[sub.code]:e.target.value})}
+                  sx={{ mb: 1 }}
+                  value={marksData[sub.code] || ""}
+                  onChange={(e) =>
+                    setMarksData({
+                      ...marksData,
+                      [sub.code]: e.target.value
+                    })
+                  }
                 />
               ));
             })()}
           </DialogContent>
+
           <DialogActions>
-            <Button onClick={()=>setOpenMarksDialog(false)}>Cancel</Button>
-            <Button variant="contained" onClick={handleSaveMarks}>Save</Button>
+            <Button onClick={() => setOpenMarksDialog(false)}>
+              Cancel
+            </Button>
+            <Button variant="contained" onClick={handleSaveMarks}>
+              Save
+            </Button>
           </DialogActions>
         </Dialog>
       </Box>
