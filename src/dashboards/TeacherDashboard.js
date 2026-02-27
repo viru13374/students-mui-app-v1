@@ -83,7 +83,7 @@ export default function TeacherDashboard({
 
   // ================= ADD STUDENT =================
   const handleAddStudent = async () => {
-    if (!newStudentName || !newStudentPassword || !newStudentBranch)
+    if (!newStudentName || !newStudentPassword )
       return alert("All fields required");
 
     const newUser = {
@@ -253,29 +253,62 @@ export default function TeacherDashboard({
 
   // ================= RENDER =================
 
-  if (activeTab === "Dashboard") {
-    return (
-      <Box>
-        <Typography variant="h5" mb={3}>Teacher Dashboard</Typography>
+ if (activeTab === "Dashboard") {
+  return (
+    <Box>
 
-        <Grid container spacing={3}>
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p:2 }}>
-              <Typography mb={2}>Attendance Overview</Typography>
-              <Bar data={attendanceChart} />
-            </Paper>
-          </Grid>
+      {/* 🔥 HEADER WITH DROPDOWNS */}
+      <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
+        <Typography variant="h5">Teacher Dashboard</Typography>
 
-          <Grid item xs={12} md={6}>
-            <Paper sx={{ p:2 }}>
-              <Typography mb={2}>Marks Overview</Typography>
-              <Bar data={marksChart} />
-            </Paper>
-          </Grid>
-        </Grid>
+        <Box display="flex" gap={2}>
+          {/* Branch Dropdown */}
+          <Select
+            value={selectedBranch}
+            onChange={(e) => setSelectedBranch(e.target.value)}
+            sx={{ minWidth: 150 }}
+          >
+            {subjectData.map((b) => (
+              <MenuItem key={b.branch} value={b.branch}>
+                {b.branch}
+              </MenuItem>
+            ))}
+          </Select>
+
+          {/* Semester Dropdown */}
+          <Select
+            value={selectedSemester}
+            onChange={(e) => setSelectedSemester(e.target.value)}
+            sx={{ minWidth: 150 }}
+          >
+            {[1, 2, 3, 4, 5, 6].map((sem) => (
+              <MenuItem key={sem} value={sem}>
+                Semester {sem}
+              </MenuItem>
+            ))}
+          </Select>
+        </Box>
       </Box>
-    );
-  }
+
+      {/* CHARTS */}
+      <Grid container spacing={3}>
+        <Grid item xs={12} md={6}>
+          <Paper sx={{ p:2 }}>
+            <Typography mb={2}>Attendance Overview</Typography>
+            <Bar data={attendanceChart} />
+          </Paper>
+        </Grid>
+
+        <Grid item xs={12} md={6}>
+          <Paper sx={{ p:2 }}>
+            <Typography mb={2}>Marks Overview</Typography>
+            <Bar data={marksChart} />
+          </Paper>
+        </Grid>
+      </Grid>
+    </Box>
+  );
+}
 
   if (activeTab === "Attendance") {
     return (
@@ -323,36 +356,38 @@ export default function TeacherDashboard({
         <Typography variant="h6" mb={2}>Add Student</Typography>
 
         <Box display="flex" gap={2} mb={3}>
-          <TextField
-            label="Username"
-            value={newStudentName}
-            onChange={(e) => setNewStudentName(e.target.value)}
-          />
+  <TextField
+    label="Username"
+    value={newStudentName}
+    onChange={(e) => setNewStudentName(e.target.value)}
+  />
 
-          <TextField
-            label="Password"
-            type="password"
-            value={newStudentPassword}
-            onChange={(e) => setNewStudentPassword(e.target.value)}
-          />
+  <TextField
+    label="Password"
+    type="password"
+    value={newStudentPassword}
+    onChange={(e) => setNewStudentPassword(e.target.value)}
+  />
 
-          <Select
-            value={newStudentBranch}
-            onChange={(e) => setNewStudentBranch(e.target.value)}
-            displayEmpty
-          >
-            <MenuItem value="">Select Branch</MenuItem>
-            {subjectData.map((b) => (
-              <MenuItem key={b.branch} value={b.branch}>
-                {b.branch}
-              </MenuItem>
-            ))}
-          </Select>
+  {/* ✅ ADD THIS */}
+  <Select
+    value={newStudentBranch}
+    onChange={(e) => setNewStudentBranch(e.target.value)}
+    displayEmpty
+    sx={{ minWidth: 150 }}
+  >
+    <MenuItem value="">Select Branch</MenuItem>
+    {subjectData.map((b) => (
+      <MenuItem key={b.branch} value={b.branch}>
+        {b.branch}
+      </MenuItem>
+    ))}
+  </Select>
 
-          <Button variant="contained" onClick={handleAddStudent}>
-            Add
-          </Button>
-        </Box>
+  <Button variant="contained" onClick={handleAddStudent}>
+    Add
+  </Button>
+</Box>
 
         <DataTable
           data={students}
