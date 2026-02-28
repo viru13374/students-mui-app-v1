@@ -7,14 +7,21 @@ import TeacherDashboard from "./dashboards/TeacherDashboard";
 import StudentDashboard from "./dashboards/StudentDashboard";
 import Sidebar from "./components/Sidebar";
 import Footer from "./components/Footer";
+
 import {
   Box,
   Button,
   AppBar,
   Toolbar,
   Typography,
-  Dialog
+  Dialog,
+  IconButton
 } from "@mui/material";
+
+import { ThemeProvider, createTheme } from "@mui/material/styles";
+import CssBaseline from "@mui/material/CssBaseline";
+import DarkModeIcon from "@mui/icons-material/DarkMode";
+import LightModeIcon from "@mui/icons-material/LightMode";
 
 // 🔥 YOUR API URLs
 const USERS_API = "https://699d9dfd83e60a406a46ea85.mockapi.io/users";
@@ -23,6 +30,9 @@ const MARKS_API = "https://695201a33b3c518fca112cf3.mockapi.io/marks";
 
 export default function App() {
 
+  // ==============================
+  // STATE MANAGEMENT
+  // ==============================
   const [users, setUsers] = useState([]);
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [marksRecords, setMarksRecords] = useState([]);
@@ -31,9 +41,20 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("Dashboard");
   const [selectedSemester, setSelectedSemester] = useState(1);
   const [openLogin, setOpenLogin] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
 
   // ==============================
-  // FETCH ALL DATA FROM API
+  // THEME (DARK / LIGHT MODE)
+  // ==============================
+  const theme = createTheme({
+    palette: {
+      mode: darkMode ? "dark" : "light",
+      primary: { main: "#0D47A1" }
+    }
+  });
+
+  // ==============================
+  // FETCH DATA FROM API
   // ==============================
   useEffect(() => {
     fetchUsers();
@@ -72,11 +93,10 @@ export default function App() {
   };
 
   // ==============================
-  // LOGIN SYSTEM (Admin fallback included)
+  // LOGIN SYSTEM
   // ==============================
   const handleLogin = (username, password) => {
 
-    // 1️⃣ Check API users
     const userFromApi = users.find(
       (u) => u.username === username && u.password === password
     );
@@ -88,7 +108,7 @@ export default function App() {
       return;
     }
 
-    // 2️⃣ Fallback Admin (always works)
+    // Admin fallback
     if (username === "admin" && password === "admin123") {
       setCurrentUser({
         username: "admin",
@@ -153,17 +173,20 @@ export default function App() {
     }
 
     return (
-      <Box display="flex" height="100vh">
-        <Sidebar
-          user={currentUser}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          handleLogout={handleLogout}
-        />
-        <Box flex={1} p={3} overflow="auto">
-          {dashboardContent}
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <Box display="flex" height="100vh">
+          <Sidebar
+            user={currentUser}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            handleLogout={handleLogout}
+          />
+          <Box flex={1} p={3} overflow="auto">
+            {dashboardContent}
+          </Box>
         </Box>
-      </Box>
+      </ThemeProvider>
     );
   }
 
@@ -171,12 +194,21 @@ export default function App() {
   // HOME PAGE
   // ==============================
   return (
-    <>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+
       <AppBar position="static">
         <Toolbar>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             GOVERNMENT POLYTECHNIC GUNNAL
           </Typography>
+
+          <IconButton
+            color="inherit"
+            onClick={() => setDarkMode(!darkMode)}
+          >
+            {darkMode ? <LightModeIcon /> : <DarkModeIcon />}
+          </IconButton>
 
           <Button color="inherit" onClick={() => setOpenLogin(true)}>
             Login
@@ -185,12 +217,12 @@ export default function App() {
       </AppBar>
 
       <AboutCollege />
-
       <Footer />
 
       <Dialog open={openLogin} onClose={() => setOpenLogin(false)}>
         <LoginPage onLogin={handleLogin} />
       </Dialog>
-    </>
+
+    </ThemeProvider>
   );
 }
