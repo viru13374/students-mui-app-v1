@@ -6,8 +6,9 @@ import {
   TableCell, TableBody, TableContainer,
   Grid, MenuItem,
   Dialog, DialogTitle, DialogContent,
-  DialogContentText, DialogActions, Select
-} from "@mui/material";
+  DialogContentText, DialogActions, Select,
+  Modal,Snackbar,Alert ,CircularProgress}
+ from "@mui/material";
 
 import { Pie, Bar } from "react-chartjs-2";
 import { subjectData } from "../data/subjectData";
@@ -43,6 +44,19 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState("student");
 
+  const [open, setOpen] = React.useState(false);
+  const [openSnackbar, setOpenSnackBar] = React.useState(false);
+  const handleOpen = () => setOpen(true);
+  const handleClose = (event, reason) => {
+    if (reason === 'clickaway') {
+      return;
+    }
+    setOpen(false);
+  };
+  
+ const [loading, setLoading] = React.useState(false);
+  
+
   const [usernameError, setUsernameError] = useState("");
   const [passwordError, setPasswordError] = useState("");
 
@@ -53,6 +67,8 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
 
   const [selectedBranch, setSelectedBranch] = useState(subjectData[0]?.branch || "");
   const [selectedSemester, setSelectedSemester] = useState(1);
+  
+  
 
   // ================= FETCH USERS =================
   useEffect(() => {
@@ -72,6 +88,7 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
   // ================= ADD USER =================
   const handleAddUser = async () => {
     let isValid = true;
+    setLoading(true)
 
     if (!newUsername.trim()) {
       setUsernameError("Username is required");
@@ -114,8 +131,15 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
 
       setNewUsername("");
       setNewPassword("");
-
-      window.alert(`User "${savedUser.username}" added successfully!`);
+      setOpen(false);
+      setTimeout(() => {
+        setLoading(false)
+      }, 2000);
+      
+      setOpenSnackBar(true)
+      setTimeout(() => {
+      setOpenSnackBar(false)}, 10000)
+      ;
     } catch (err) {
       console.error("Error adding user:", err);
     }
@@ -126,8 +150,11 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
     setSelectedUser(username);
     setOpenDialog(true);
   };
+  
 
   const confirmDelete = async () => {
+      setLoading(true);
+
     try {
       const userToDelete = safeUsers.find(u => u.username === selectedUser);
 
@@ -138,7 +165,15 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
       const updated = safeUsers.filter(u => u.username !== selectedUser);
       setUsers(updated);
 
-      window.alert(`User "${selectedUser}" deleted successfully!`);
+       setOpen(false);
+      setTimeout(() => {
+        setLoading(false)
+      }, 2000);
+      
+      setOpenSnackBar(true)
+      setTimeout(() => {
+      setOpenSnackBar(false)}, 10000)
+      ;
     } catch (err) {
       console.error("Error deleting user:", err);
     }
@@ -224,21 +259,26 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
 
   // ================= ADD + MANAGE USERS =================
   if (activeTab === "Add User" || activeTab === "Manage Users") {
+    console.log("Rendering Manage Users with users:");
+    
     return (
       <Box>
+        
         <Typography variant="h5" mb={2}>{activeTab}</Typography>
-
-        {activeTab === "Add User" && (
-          <Box display="flex" gap={2} mb={3}>
-            <TextField
+        <Button variant="contained" onClick={handleOpen} sx={{ mb: 4 }}>Add User</Button>
+        <Dialog open={open} onClose={handleClose}>
+          <DialogTitle>Add New User</DialogTitle>
+          <DialogContent sx={{ mb: 4   }}>
+            <br></br>
+            <TextField sx={{ mb: 3 }}
               label="Username"
               value={newUsername}
               onChange={e => setNewUsername(e.target.value)}
               error={Boolean(usernameError)}
               helperText={usernameError}
             />
-
-            <TextField
+            <br></br>
+            <TextField sx={{ mb: 3 }}
               type="password"
               label="Password"
               value={newPassword}
@@ -246,17 +286,46 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
               error={Boolean(passwordError)}
               helperText={passwordError}
             />
-
-            <Select value={newRole} onChange={e => setNewRole(e.target.value)}>
+            <br></br>
+            <Select value={newRole} onChange={e => setNewRole(e.target.value)} >
+              
               <MenuItem value="admin">Admin</MenuItem>
               <MenuItem value="teacher">Teacher</MenuItem>
               <MenuItem value="student">Student</MenuItem>
             </Select>
-
-            <Button variant="contained" onClick={handleAddUser}>Add</Button>
-          </Box>
+            <br></br>
+            <br></br>
+            <div>
+            <Button variant="contained" onClick={handleAddUser}disabled={loading} >Add</Button>{loading && (
+          <CircularProgress
+            size={24}
+            sx={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              marginTop: '-12px',
+              marginLeft: '-12px',
+            }}
+          />
         )}
-
+             
+            </div>  
+          </DialogContent>
+        </Dialog>
+         <Snackbar
+          open={openSnackbar}
+          autoHideDuration={6000}
+          onClose={handleClose}
+          >
+            <Alert
+               onClose={handleClose}
+               severity="success"
+              variant="filled"
+              sx={{ width: '100%' }}
+              > 
+            User updated successful!
+          </Alert>
+        </Snackbar>
         <TextField
           fullWidth
           placeholder="Search by username or role"
@@ -299,7 +368,7 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
         </TableContainer>
 
         <Dialog open={openDialog} onClose={cancelDelete}>
-          <DialogTitle>Confirm Delete</DialogTitle>
+          <DialogTitle>Confirm Delete</DialogTitle> 
           <DialogContent>
             <DialogContentText>
               Are you sure you want to delete this user?
@@ -307,11 +376,43 @@ export default function AdminDashboard({ users = [], setUsers, activeTab }) {
           </DialogContent>
           <DialogActions>
             <Button onClick={cancelDelete}>Cancel</Button>
-            <Button onClick={confirmDelete} color="error" variant="contained">
-              Delete
-            </Button>
+            <Box sx={{ m: 1, position: 'relative' }}>
+        <Button
+          variant="contained"
+          disabled={loading}
+          onClick={confirmDelete}
+        >
+          Delete
+        </Button>
+        {loading && (
+          <CircularProgress
+            size={24}
+            sx={{
+          
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              marginTop: '-12px',
+              marginLeft: '-12px',
+            }}
+          />
+        )}
+      </Box>{loading && (
+          <CircularProgress
+            size={24}
+            sx={{
+              position: 'absolute',
+              top: '50%',
+              left: '50%',
+              marginTop: '-12px',
+              marginLeft: '-12px',
+            }}
+          />
+        )}
+        
           </DialogActions>
         </Dialog>
+        
       </Box>
     );
   }

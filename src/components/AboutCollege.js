@@ -68,7 +68,7 @@ const AboutCollege = () => {
         <Typography variant="h5" textAlign="center" fontWeight="bold" mb={4}>
           Departments & Programs
         </Typography>
-        <Grid container spacing={4}>
+        <Grid container spacing={3} justifyContent="center">
           {programs.map((program, index) => (
             <Grid item xs={12} md={4} key={index} align="center">
               <Paper sx={{

@@ -118,8 +118,6 @@ export default function App() {
       setOpenLogin(false);
       return;
     }
-
-    alert("Invalid credentials");
   };
 
   const handleLogout = () => {
@@ -225,4 +223,4 @@ export default function App() {
 
     </ThemeProvider>
   );
-}
+} 

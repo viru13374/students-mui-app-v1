@@ -48,7 +48,7 @@ export default function StatsSection() {
               >
                 <CountUp
                   end={item.value}
-                  duration={3}
+                  duration={5}
                   suffix={item.suffix}
                 />
               </Typography>

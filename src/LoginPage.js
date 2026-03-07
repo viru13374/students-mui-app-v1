@@ -23,18 +23,15 @@ export default function LoginPage({ onLogin }) {
       setUsernameError("Username is required");
       isValid = false;
     } else {
-      setUsernameError("");
+      setUsernameError("IncorrectUsername");
     }
 
     // Password validation
     if (!password.trim()) {
       setPasswordError("Password is required");
       isValid = false;
-    } else if (password.length < 6) {
-      setPasswordError("Password must be at least 6 characters");
-      isValid = false;
     } else {
-      setPasswordError("");
+      setPasswordError("Incorrectpassword");
     }
 
     if (isValid) {
@@ -70,7 +67,8 @@ export default function LoginPage({ onLogin }) {
           margin="normal"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          error={Boolean(usernameError)}
+          error
+          id="outlined-error"
           helperText={usernameError}
         />
 
@@ -81,7 +79,8 @@ export default function LoginPage({ onLogin }) {
           margin="normal"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          error={Boolean(passwordError)}
+          error
+          id="outlined-error"
           helperText={passwordError}
         />
    
